@@ -7,7 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test tests/urlGuard.test.ts tests/publicMedia.test.ts tests/spotify.test.ts tests/embed.test.ts tests/youtube.test.ts",
+    "test": "node --experimental-strip-types --test tests/urlGuard.test.ts tests/publicMedia.test.ts tests/spotify.test.ts tests/embed.test.ts tests/youtube.test.ts tests/konverter.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
