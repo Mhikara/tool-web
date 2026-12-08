@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tool Web — All Downloader
 
-## Getting Started
+Aplikasi web downloader media publik berbasis Next.js 16, React 19,
+TypeScript, dan Tailwind CSS 4, di-deploy ke Vercel (region Singapura).
 
-First, run the development server:
+## Fitur
+
+Downloader untuk konten publik:
+
+- X/Twitter, Instagram, TikTok, YouTube, Spotify, Terabox
+- Facebook, Pinterest, Reddit, SoundCloud
+
+Fitur lain: bypasser tautan, pemindaian virus, proxy gambar, dan
+storage mirror.
+
+## Keamanan
+
+Semua URL yang diambil server divalidasi `lib/urlGuard.ts`:
+
+- Hanya https dan domain CDN media yang dikenal (allowlist).
+- Localhost, IP privat/loopback/link-local, dan URL berkredensial ditolak.
+- Redirect divalidasi ulang (maksimal 3 kali).
+- Batas ukuran: gambar 10 MB, download/mirror 50 MB.
+- Timeout fetch keluar dan rate limit per IP.
+
+## Menjalankan lokal
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Pengujian
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test
+```
 
-## Learn More
+Test unit mencakup validasi URL (`tests/urlGuard.test.ts`) dan parser
+metadata media publik (`tests/publicMedia.test.ts`).
 
-To learn more about Next.js, take a look at the following resources:
+## Struktur
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `app/` — halaman dan API route downloader
+- `components/` — komponen antarmuka (Dashboard, ikon platform)
+- `lib/` — daftar tools, validasi URL, cache API, storage
+- `tests/` — test unit

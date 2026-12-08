@@ -2,30 +2,23 @@
   "framework": "nextjs",
   "buildCommand": "next build --webpack",
   "installCommand": "npm install --prefer-offline --no-audit --no-fund",
-  "regions": ["sin1"],
+  "regions": [
+    "sin1"
+  ],
   "functions": {
-    "app/api/clip/route.ts": {
-      "memory": 1024,
-      "maxDuration": 60
-    },
     "app/api/downloader/youtube/route.ts": {
-      "memory": 1024,
       "maxDuration": 60
     },
     "app/api/downloader/tiktok/file/route.ts": {
-      "memory": 512,
       "maxDuration": 30
     },
     "app/api/downloader/terabox/route.ts": {
-      "memory": 512,
       "maxDuration": 30
     },
     "app/api/downloader/instagram/audio/route.ts": {
-      "memory": 1024,
       "maxDuration": 60
     },
     "app/api/**/*.ts": {
-      "memory": 256,
       "maxDuration": 15
     }
   }
