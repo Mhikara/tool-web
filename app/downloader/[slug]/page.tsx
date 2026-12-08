@@ -5,24 +5,31 @@ import { notFound } from "next/navigation";
 import { addDownload } from "@/lib/localDownloadDb";
 import PlatformIcon from "@/components/PlatformIcon";
 
+type MediaResult = { title?: string; cover?: string; author?: { username?: string; name?: string }; duration?: number; downloadVideoHd?: string; videoHd?: string; downloadVideo?: string; videoNormal?: string; videoUrl?: string; downloadAudio?: string; audioUrl?: string; images?: string[]; imageHd?: string; imageUrl?: string; downloadImage?: string; note?: string };
+type SpotifyTrack = { id?: string; name?: string; artist?: string; cover?: string | null; spotifyUrl?: string | null; previewUrl?: string | null; album?: string; duration?: number };
+type TiktokSearchResult = { title?: string; cover?: string; author?: string; videoUrl?: string | null; audioUrl?: string | null };
+type YoutubeInfo = { id?: string; title?: string; channel?: string; duration?: number; thumbnail?: string; embedUrl?: string };
+type TwitterResult = { title?: string; username?: string; author?: string; thumbnail?: string | null; mediaUrl?: string };
+type GenericResult = { title?: string; author?: string | null; thumbnail?: string | null; mediaUrl?: string; mediaType?: "video" | "image" | "audio" };
+function errMessage(e: unknown, fallback: string): string { return e instanceof Error && e.message ? e.message : fallback; }
+
 export default function DownloaderDetail({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const tool = getDownloaderBySlug(slug);
-  if (!tool) return notFound();
-
   const [input, setInput] = useState("");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<any>(null);
-  const [tracks, setTracks] = useState<any[]>([]);
+  const [result, setResult] = useState<MediaResult | null>(null);
+  const [tracks, setTracks] = useState<SpotifyTrack[]>([]);
   const [spotifyNote, setSpotifyNote] = useState("");
   const [tiktokMode, setTiktokMode] = useState<"link" | "search">("link");
-  const [tiktokResults, setTiktokResults] = useState<any[]>([]);
-  const [ytInfo, setYtInfo] = useState<any>(null);
-  const [twitterResult, setTwitterResult] = useState<any>(null);
-  const [genericResult, setGenericResult] = useState<any>(null);
+  const [tiktokResults, setTiktokResults] = useState<TiktokSearchResult[]>([]);
+  const [ytInfo, setYtInfo] = useState<YoutubeInfo | null>(null);
+  const [twitterResult, setTwitterResult] = useState<TwitterResult | null>(null);
+  const [genericResult, setGenericResult] = useState<GenericResult | null>(null);
   const genericSlugs = ["facebook", "pinterest", "reddit", "soundcloud"];
   const isGeneric = genericSlugs.includes(slug);
+  if (!tool) return notFound();
 
   const wrap = { background: "#0B0710", minHeight: "100vh", color: "#F3EEFA", fontFamily: "sans-serif", padding: 24 };
   const inputStyle = {
@@ -50,27 +57,10 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal");
       setYtInfo(data); setStatus("");
-    } catch (e: any) { setStatus(e.message || "Gagal mengambil info."); }
+    } catch (e) { setStatus(errMessage(e, "Gagal mengambil info.")); }
     finally { setLoading(false); }
   };
 
-  const handleYoutubeDownload = async (format: "mp4" | "mp3", itag?: number) => {
-    setLoading(true); setStatus("Mengunduh...");
-    try {
-      const res = await fetch("/api/downloader/youtube", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: input, action: "download", format, itag }),
-      });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error || "Gagal"); }
-      const blob = await res.blob();
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "youtube." + format;
-      a.click();
-      setStatus("Selesai diunduh.");
-    } catch (e: any) { setStatus(e.message || "Gagal mengunduh."); }
-    finally { setLoading(false); }
-  };
 
   const handleTiktok = async () => {
     if (!input.trim()) { setStatus("Tempel link TikTok dulu."); return; }
@@ -92,7 +82,7 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
           quality: data.videoHd ? "HD" : "normal",
         });
       } catch {}
-    } catch (e: any) { setStatus(e.message || "Gagal memproses."); }
+    } catch (e) { setStatus(errMessage(e, "Gagal memproses.")); }
     finally { setLoading(false); }
   };
 
@@ -107,7 +97,7 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
       if (!res.ok) throw new Error(data.error || "Gagal");
       setTiktokResults(data.results || []);
       setStatus((data.results && data.results.length) ? "" : "Tidak ada hasil.");
-    } catch (e: any) { setStatus(e.message || "Gagal mencari."); }
+    } catch (e) { setStatus(errMessage(e, "Gagal mencari.")); }
     finally { setLoading(false); }
   };
 
@@ -147,7 +137,7 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
       } else {
         setStatus("Media ditemukan, tapi link unduh kosong.");
       }
-    } catch (e: any) { setStatus(e.message || "Gagal memproses."); }
+    } catch (e) { setStatus(errMessage(e, "Gagal memproses.")); }
     finally { setLoading(false); }
   };
 
@@ -164,12 +154,12 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
       setTracks(data.tracks || []);
       setSpotifyNote(data.note || "");
       setStatus((data.tracks && data.tracks.length) ? "" : "Tidak ada hasil.");
-    } catch (e: any) { setStatus(e.message || "Gagal memproses Spotify."); }
+    } catch (e) { setStatus(errMessage(e, "Gagal memproses Spotify.")); }
     finally { setLoading(false); }
   };
 
-  const handleSpotifyDownload = async (track: any) => {
-    if (!track?.previewUrl) return;
+  const handleSpotifyDownload = async (track: SpotifyTrack) => {
+    if (!track.previewUrl) return;
     setLoading(true); setStatus("Mengunduh preview Spotify...");
     try {
       const res = await fetch("/api/downloader/spotify", {
@@ -186,7 +176,7 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
       a.remove();
       URL.revokeObjectURL(a.href);
       setStatus("Preview berhasil diunduh.");
-    } catch (e: any) { setStatus(e.message || "Gagal mengunduh preview."); }
+    } catch (e) { setStatus(errMessage(e, "Gagal mengunduh preview.")); }
     finally { setLoading(false); }
   };
 
@@ -211,8 +201,8 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
 
       setTwitterResult(data);
       setStatus("");
-    } catch (e: any) {
-      setStatus(e.message || "Gagal memproses link X/Twitter.");
+    } catch (e) {
+      setStatus(errMessage(e, "Gagal memproses link X/Twitter."));
     } finally {
       setLoading(false);
     }
@@ -249,8 +239,8 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
       a.remove();
       URL.revokeObjectURL(objectUrl);
       setStatus("Video berhasil diunduh.");
-    } catch (e: any) {
-      setStatus(e.message || "Gagal mengunduh video.");
+    } catch (e) {
+      setStatus(errMessage(e, "Gagal mengunduh video."));
     } finally {
       setLoading(false);
     }
@@ -268,7 +258,7 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal mengambil media.");
       setGenericResult(data); setStatus("");
-    } catch (e: any) { setStatus(e.message || `Gagal memproses link ${tool.title}.`); }
+    } catch (e) { setStatus(errMessage(e, `Gagal memproses link ${tool.title}.`)); }
     finally { setLoading(false); }
   };
 
@@ -289,7 +279,7 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(a.href);
       setStatus("Berhasil diunduh.");
-    } catch (e: any) { setStatus(e.message || "Gagal mengunduh."); }
+    } catch (e) { setStatus(errMessage(e, "Gagal mengunduh.")); }
     finally { setLoading(false); }
   };
 
@@ -445,19 +435,19 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {(result.downloadVideoHd || result.videoHd) && (
-                <a href={result.downloadVideoHd || ("/api/downloader/tiktok/file?url=" + encodeURIComponent(result.videoHd) + "&filename=tiktok-hd.mp4")}
+                <a href={result.downloadVideoHd || ("/api/downloader/tiktok/file?url=" + encodeURIComponent(result.videoHd || "") + "&filename=tiktok-hd.mp4")}
                   style={{ ...btnStyle, display: "block", textAlign: "center", textDecoration: "none", background: "linear-gradient(90deg,#7C3AED,#A855F7)" }}>
                   Download HD (No Watermark)
                 </a>
               )}
               {(result.downloadVideo || result.videoNormal || result.videoUrl) && (
-                <a href={result.downloadVideo || ("/api/downloader/tiktok/file?url=" + encodeURIComponent(result.videoNormal || result.videoUrl) + "&filename=tiktok-nowm.mp4")}
+                <a href={result.downloadVideo || ("/api/downloader/tiktok/file?url=" + encodeURIComponent(result.videoNormal || result.videoUrl || "") + "&filename=tiktok-nowm.mp4")}
                   style={{ ...btnStyle, display: "block", textAlign: "center", textDecoration: "none", background: "#374151" }}>
                   Download Biasa (No Watermark)
                 </a>
               )}
               {(result.downloadAudio || result.audioUrl) && (
-                <a href={result.downloadAudio || ("/api/downloader/tiktok/file?url=" + encodeURIComponent(result.audioUrl) + "&filename=tiktok-audio.mp3")}
+                <a href={result.downloadAudio || ("/api/downloader/tiktok/file?url=" + encodeURIComponent(result.audioUrl || "") + "&filename=tiktok-audio.mp3")}
                   style={{ ...btnStyle, display: "block", textAlign: "center", textDecoration: "none", background: "#EC4899" }}>
                   Download Audio (MP3)
                 </a>
@@ -494,7 +484,7 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
               <p style={{ fontSize: 12, color: "#FBBF24", marginBottom: 10 }}>{result.note}</p>
             )}
             {(result.downloadVideo || result.videoUrl) && (
-              <a href={result.downloadVideo || ("/api/downloader/instagram/file?url=" + encodeURIComponent(result.videoUrl) + "&filename=instagram-reel.mp4")}
+              <a href={result.downloadVideo || ("/api/downloader/instagram/file?url=" + encodeURIComponent(result.videoUrl || "") + "&filename=instagram-reel.mp4")}
                 style={{ ...btnStyle, display: "block", textAlign: "center", textDecoration: "none", marginBottom: 8, background: "linear-gradient(90deg,#7C3AED,#A855F7)" }}>
                 Download Video (Reel)
               </a>
@@ -542,6 +532,17 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 700 }}>{t.name}</div>
                   <div style={{ fontSize: 11, color: "#9C90AC" }}>{t.artist}</div>
+                  {t.id && (
+                    <iframe
+                      src={`https://open.spotify.com/embed/track/${encodeURIComponent(t.id)}`}
+                      title={`Spotify player: ${t.name}`}
+                      width="100%"
+                      height="152"
+                      style={{ border: 0, borderRadius: 10, marginTop: 8 }}
+                      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                      loading="lazy"
+                    />
+                  )}
                   {t.previewUrl && (
                     <>
                       <audio controls preload="metadata" src={t.previewUrl} style={{ width: "100%", marginTop: 8 }} />
