@@ -3,6 +3,16 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type SpotifyTrack = {
+  id?: string;
+  name?: string;
+  artists?: { name?: string }[];
+  album?: { name?: string; images?: { url?: string }[] };
+  duration_ms?: number;
+  preview_url?: string | null;
+  external_urls?: { spotify?: string };
+};
+
 async function getSpotifyToken(): Promise<string> {
   const clientId = process.env.SPOTIFY_CLIENT_ID;
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
@@ -78,13 +88,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const data = await response.json();
+    const data: { tracks?: { items?: SpotifyTrack[] } } = await response.json();
 
-    const tracks = (data.tracks?.items || []).map((track: any) => ({
+    const tracks = (data.tracks?.items || []).map((track) => ({
       id: track.id,
       name: track.name,
       artist: (track.artists || [])
-        .map((artist: any) => artist.name)
+        .map((artist) => artist.name)
         .join(", "),
       album: track.album?.name || "",
       cover:
@@ -101,10 +111,9 @@ export async function POST(req: NextRequest) {
       total: tracks.length,
       tracks,
     });
-  } catch (error: any) {
-    console.error("[spotify]", error?.message || "Unknown error");
-
-    const message = error?.message;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : undefined;
+    console.error("[spotify]", message || "Unknown error");
 
     if (message === "SPOTIFY_NOT_CONFIGURED") {
       return NextResponse.json(

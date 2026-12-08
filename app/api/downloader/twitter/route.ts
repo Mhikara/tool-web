@@ -117,13 +117,24 @@ export async function POST(req: NextRequest) {
       );
     });
 
-    const data = JSON.parse(raw);
+    const data: {
+      text?: string;
+      user_name?: string;
+      user_screen_name?: string;
+      tweetURL?: string;
+      media_extended?: {
+        type?: string;
+        url?: string;
+        thumbnail_url?: string;
+        duration_millis?: number;
+      }[];
+    } = JSON.parse(raw);
     const media = Array.isArray(data?.media_extended)
       ? data.media_extended
       : [];
 
     const videos = media.filter(
-      (item: any) =>
+      (item) =>
         (item?.type === "video" || item?.type === "gif") &&
         validMediaUrl(item?.url)
     );

@@ -36,7 +36,8 @@
         "./components/baca-komik/*",
         "./src/components/baca-komik/*"
       ]
-    }
+    },
+    "allowImportingTsExtensions": true
   },
   "include": [
     "next-env.d.ts",

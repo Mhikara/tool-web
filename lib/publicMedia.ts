@@ -42,8 +42,18 @@ export function mediaFromOpenGraph(html: string, fallbackTitle: string): PublicM
   return null;
 }
 
+type RedditPost = {
+  title?: unknown;
+  author?: unknown;
+  thumbnail?: unknown;
+  url?: unknown;
+  url_overridden_by_dest?: unknown;
+  media?: { reddit_video?: { fallback_url?: unknown } };
+  secure_media?: { reddit_video?: { fallback_url?: unknown } };
+};
+
 export function parseRedditJson(data: unknown): PublicMedia | null {
-  const post = (data as any)?.[0]?.data?.children?.[0]?.data;
+  const post = (data as { data?: { children?: { data?: RedditPost }[] } }[] | null | undefined)?.[0]?.data?.children?.[0]?.data;
   if (!post) return null;
   const title = typeof post.title === "string" ? post.title : "Postingan Reddit";
   const author = typeof post.author === "string" ? post.author : null;

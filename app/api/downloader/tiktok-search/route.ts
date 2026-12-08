@@ -3,6 +3,22 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
+type TikwmVideo = {
+  video_id?: string;
+  id?: string;
+  title?: string;
+  desc?: string;
+  cover?: string;
+  origin_cover?: string;
+  author?: { nickname?: string; unique_id?: string };
+  hdplay?: string;
+  play?: string;
+  music?: string;
+  duration?: number;
+  play_count?: number;
+  digg_count?: number;
+};
+
 export async function POST(req: NextRequest) {
   try {
     const { keyword } = await req.json();
@@ -18,7 +34,7 @@ export async function POST(req: NextRequest) {
       `https://tikwm.com/api/feed/search/?keywords=${encodeURIComponent(keyword)}&count=15&hd=1`,
     ];
 
-    let videos: any[] = [];
+    let videos: TikwmVideo[] = [];
 
     for (const endpoint of endpoints) {
       try {
@@ -30,7 +46,7 @@ export async function POST(req: NextRequest) {
           },
         });
         if (!res.ok) continue;
-        const data = await res.json();
+        const data: { code?: number; data?: { videos?: TikwmVideo[] } } = await res.json();
         if (data.code === 0 && data.data?.videos?.length) {
           videos = data.data.videos;
           break;
@@ -47,7 +63,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const results = videos.map((v: any) => ({
+    const results = videos.map((v) => ({
       id: v.video_id || v.id,
       title: v.title || v.desc || "Tanpa judul",
       cover: v.cover || v.origin_cover,
@@ -60,7 +76,7 @@ export async function POST(req: NextRequest) {
     }));
 
     return NextResponse.json({ results });
-  } catch (err: any) {
+  } catch (err) {
     console.error("[tiktok-search]", err);
     return NextResponse.json(
       { error: "Terjadi kesalahan saat mencari video TikTok" },
