@@ -32,6 +32,9 @@ export const MEDIA_CDN_SUFFIXES = [
   "tibibox.com",
   "1024terabox.com",
   "supabase.co",
+  "pinimg.com",
+  "redd.it",
+  "sndcdn.com",
 ];
 
 function isPrivateIp(host: string): boolean {
