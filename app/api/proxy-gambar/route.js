@@ -1,50 +1,40 @@
 import { NextResponse } from "next/server";
+import { safeFetchBuffer, checkRateLimit, UrlGuardError } from "@/lib/urlGuard";
 
 export async function GET(request) {
+  if (!checkRateLimit(request, "proxy-gambar", 60)) {
+    return NextResponse.json({ error: "Terlalu banyak permintaan" }, { status: 429 });
+  }
   try {
     const { searchParams } = new URL(request.url);
     const targetUrl = searchParams.get("url");
-
     if (!targetUrl) {
-      return new NextResponse(
-        JSON.stringify({ error: "Parameter 'url' gambar tidak ditemukan." }),
-        { status: 400, headers: { "Content-Type": "application/json" } }
+      return NextResponse.json(
+        { error: "Parameter 'url' gambar tidak ditemukan." },
+        { status: 400 }
       );
     }
-
-    const headers = new Headers();
-    headers.set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
-    
-    const targetDomain = new URL(targetUrl).origin;
-    headers.set("Referer", targetDomain);
-    headers.set("Accept", "image/webp,image/apng,image/*,*/*;q=0.8");
-
-    const response = await fetch(targetUrl, {
-      method: "GET",
-      headers: headers,
+    const { buffer, contentType } = await safeFetchBuffer(targetUrl, {
+      maxBytes: 10 * 1024 * 1024,
+      timeoutMs: 15000,
+      contentTypePrefixes: ["image/"],
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        Accept: "image/webp,image/apng,image/*,*/*;q=0.8",
+      },
     });
-
-    if (!response.ok) {
-      throw new Error(`Server target mengembalikan status: ${response.status}`);
-    }
-
-    const contentType = response.headers.get("content-type") || "image/jpeg";
-    const resHeaders = new Headers();
-    
-    resHeaders.set("Content-Type", contentType);
-    resHeaders.set("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=43200");
-    resHeaders.set("Access-Control-Allow-Origin", "*");
-
-    return new NextResponse(response.body, {
+    return new NextResponse(new Uint8Array(buffer), {
       status: 200,
-      headers: resHeaders,
+      headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=43200",
+      },
     });
-
   } catch (error) {
-    console.error("[PROXY_ERROR]", error.message);
-    return new NextResponse(
-      JSON.stringify({ error: "Gagal memproses gambar target.", detail: error.message }),
-      { status: 500, headers: { "Content-Type": "application/json" } }
-    );
+    const status = error instanceof UrlGuardError ? error.status : 500;
+    const message =
+      error instanceof UrlGuardError ? error.message : "Gagal memproses gambar target.";
+    return NextResponse.json({ error: message }, { status });
   }
 }

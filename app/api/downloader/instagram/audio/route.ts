@@ -3,6 +3,7 @@ import ffmpeg from "../../../../../lib/ffmpeg";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { safeFetchBuffer, checkRateLimit, UrlGuardError } from "@/lib/urlGuard";
 
 
 export async function POST(req: NextRequest) {
@@ -16,9 +17,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "URL video wajib diisi" }, { status: 400 });
     }
 
-    const res = await fetch(videoUrl);
-    if (!res.ok) throw new Error("Gagal mengambil video");
-    const buffer = Buffer.from(await res.arrayBuffer());
+    if (!checkRateLimit(req, "instagram-audio", 10)) {
+      return NextResponse.json({ error: "Terlalu banyak permintaan" }, { status: 429 });
+    }
+    const { buffer } = await safeFetchBuffer(videoUrl, {
+      maxBytes: 50 * 1024 * 1024,
+      timeoutMs: 30000,
+      contentTypePrefixes: ["video/", "application/octet-stream"],
+    });
     fs.writeFileSync(inputPath, buffer);
 
     await new Promise<void>((resolve, reject) => {
@@ -44,6 +50,8 @@ export async function POST(req: NextRequest) {
     console.error(err);
     try { if (fs.existsSync(inputPath)) fs.unlinkSync(inputPath); } catch {}
     try { if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath); } catch {}
-    return NextResponse.json({ error: "Gagal mengekstrak audio" }, { status: 500 });
+    const status = err instanceof UrlGuardError ? err.status : 500;
+    const message = err instanceof UrlGuardError ? err.message : "Gagal mengekstrak audio";
+    return NextResponse.json({ error: message }, { status });
   }
 }

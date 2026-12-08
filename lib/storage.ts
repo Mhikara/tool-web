@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { safeFetchBuffer } from "./urlGuard";
 
 const BUCKET = process.env.SUPABASE_STORAGE_BUCKET || "uploads";
 
@@ -47,23 +48,19 @@ export async function uploadToStorage(
 export async function mirrorUrlToStorage(
   sourceUrl: string,
   fileName: string,
-  maxBytes = 40 * 1024 * 1024
+  maxBytes = 50 * 1024 * 1024
 ): Promise<{ url: string; path: string } | { error: string }> {
   try {
-    const res = await fetch(sourceUrl, {
+    const { buffer, contentType } = await safeFetchBuffer(sourceUrl, {
+      maxBytes,
+      timeoutMs: 20000,
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
       },
     });
-    if (!res.ok) return { error: "Gagal mengambil file sumber" };
-
-    const contentType = res.headers.get("content-type") || "application/octet-stream";
-    const buffer = Buffer.from(await res.arrayBuffer());
-    if (buffer.byteLength > maxBytes) return { error: "File terlalu besar (maks 40MB)" };
-
     return uploadToStorage(buffer, fileName, contentType);
-  } catch (e: any) {
-    return { error: e?.message || "Gagal mirror file" };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Gagal mirror file" };
   }
 }
