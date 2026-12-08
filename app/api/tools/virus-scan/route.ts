@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
 
     // 1) Google Safe Browsing lookup via public transparency (ringan)
     // 2) Fallback: cek header + redirect mencurigakan
-    let safeBrowsing: any = null;
+    let safeBrowsing: string | null = null;
     try {
       const sb = await fetch(
         "https://transparencyreport.google.com/transparencyreport/api/v3/safebrowsing/status?site=" +
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Cek response site
-    let siteInfo: any = { reachable: false };
+    let siteInfo: { reachable: boolean; status?: number; finalUrl?: string; server?: string | null; contentType?: string | null; error?: string } = { reachable: false };
     try {
       const res = await fetch(urlToCheck, {
         method: "HEAD",
@@ -67,12 +67,12 @@ export async function POST(req: NextRequest) {
         contentType: res.headers.get("content-type"),
         server: res.headers.get("server"),
       };
-    } catch (e: any) {
-      siteInfo = { reachable: false, error: e?.message || "unreachable" };
+    } catch (e) {
+      siteInfo = { reachable: false, error: e instanceof Error ? e.message : "unreachable" };
     }
 
     // URLHaus (malware URL DB publik, gratis)
-    let urlhaus: any = null;
+    let urlhaus: { query_status?: string; threat?: string; tags?: string[] } | null = null;
     try {
       const uh = await fetch("https://urlhaus-api.abuse.ch/v1/url/", {
         method: "POST",
@@ -104,10 +104,10 @@ export async function POST(req: NextRequest) {
         : null,
       note: "Hasil dari database publik (URLhaus + cek dasar). Bukan pengganti antivirus penuh.",
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("[virus-scan]", err);
     return NextResponse.json(
-      { error: err?.message || "Gagal scan" },
+      { error: err instanceof Error ? err.message : "Gagal scan" },
       { status: 500 }
     );
   }

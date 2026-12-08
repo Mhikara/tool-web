@@ -211,7 +211,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Gagal memproses download." },
+      { error: "Instagram tidak bisa diakses dari server saat ini. Pastikan link publik, lalu coba lagi nanti." },
       { status: 502 }
     );
   }
