@@ -8,13 +8,12 @@ const nextConfig: NextConfig = {
     "ffmpeg-static",
     "fluent-ffmpeg",
     "@distube/ytdl-core",
-    "archiver",
   ],
   images: {
     unoptimized: true,
   },
   experimental: {
-    optimizePackageImports: ["lucide-react", "framer-motion"],
+    optimizePackageImports: ["lucide-react"],
   },
 };
 
