@@ -4,11 +4,12 @@ import { getDownloaderBySlug } from "@/lib/downloaderTools";
 import { notFound } from "next/navigation";
 import { addDownload } from "@/lib/localDownloadDb";
 import PlatformIcon from "@/components/PlatformIcon";
+import { sanitizeFileName, youtubeInfoText, type YoutubeThumbnail } from "@/lib/youtube";
 
 type MediaResult = { title?: string; cover?: string; author?: { username?: string; name?: string }; duration?: number; downloadVideoHd?: string; videoHd?: string; downloadVideo?: string; videoNormal?: string; videoUrl?: string; downloadAudio?: string; audioUrl?: string; images?: string[]; imageHd?: string; imageUrl?: string; downloadImage?: string; note?: string };
 type SpotifyTrack = { id?: string; name?: string; artist?: string; cover?: string | null; spotifyUrl?: string | null; previewUrl?: string | null; album?: string; duration?: number };
 type TiktokSearchResult = { title?: string; cover?: string; author?: string; videoUrl?: string | null; audioUrl?: string | null };
-type YoutubeInfo = { id?: string; title?: string; channel?: string; duration?: number; thumbnail?: string; embedUrl?: string };
+type YoutubeInfo = { id?: string; title?: string; channel?: string; duration?: number; thumbnail?: string; embedUrl?: string; sourceUrl?: string; thumbnails?: YoutubeThumbnail[] };
 type TwitterResult = { title?: string; username?: string; author?: string; thumbnail?: string | null; mediaUrl?: string };
 type GenericResult = { title?: string; author?: string | null; thumbnail?: string | null; mediaUrl?: string; mediaType?: "video" | "image" | "audio" };
 type EmbedResult = { title?: string; author?: string | null; thumbnail?: string | null; embedUrl?: string; sourceUrl?: string; note?: string };
@@ -63,6 +64,30 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
     finally { setLoading(false); }
   };
 
+
+  const downloadThumbnail = async (thumb: YoutubeThumbnail) => {
+    if (!ytInfo) return;
+    setStatus(`Mengunduh thumbnail ${thumb.label}...`);
+    try {
+      const res = await fetch(`/api/proxy-gambar?url=${encodeURIComponent(thumb.url)}`);
+      if (!res.ok) throw new Error("Ukuran ini tidak tersedia untuk video tersebut.");
+      const blob = await res.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${sanitizeFileName(ytInfo.title || "youtube-thumbnail")}-${thumb.key}.jpg`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      setStatus("Thumbnail terunduh.");
+    } catch (e) { setStatus(errMessage(e, "Gagal mengunduh thumbnail.")); }
+  };
+
+  const copyYoutubeInfo = async () => {
+    if (!ytInfo) return;
+    try {
+      await navigator.clipboard.writeText(youtubeInfoText(ytInfo));
+      setStatus("Info video tersalin.");
+    } catch { setStatus("Gagal menyalin info video."); }
+  };
 
   const handleTiktok = async () => {
     if (!input.trim()) { setStatus("Tempel link TikTok dulu."); return; }
@@ -319,8 +344,21 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
                     allowFullScreen
                   />
                 </div>
+                <div style={{ marginTop: 14 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Unduh Thumbnail</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {(ytInfo.thumbnails || []).map((thumb) => (
+                      <button key={thumb.key} type="button" onClick={() => downloadThumbnail(thumb)} style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "rgba(255,255,255,0.06)", color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+                        {thumb.label}
+                      </button>
+                    ))}
+                    <button type="button" onClick={copyYoutubeInfo} style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "transparent", color: "#E9D5FF", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+                      Salin Info Video
+                    </button>
+                  </div>
+                </div>
                 <p style={{ fontSize: 11, color: "#9C90AC", lineHeight: 1.6, marginTop: 12 }}>
-                  Pemutaran menggunakan YouTube resmi. Download langsung tidak tersedia di sini. Gunakan fitur download dari pemilik video atau sumber yang Anda punya izin untuk mengunduhnya.
+                  Pemutaran menggunakan YouTube resmi. Download video langsung tidak tersedia di sini. Gunakan fitur download dari pemilik video atau sumber yang Anda punya izin untuk mengunduhnya.
                 </p>
               </div>
             )}

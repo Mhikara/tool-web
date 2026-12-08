@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { youtubeThumbnails } from "@/lib/youtube";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -161,6 +162,8 @@ export async function POST(req: NextRequest) {
       success: true,
       ...result,
       embedUrl: `https://www.youtube-nocookie.com/embed/${id}`,
+      sourceUrl: `https://www.youtube.com/watch?v=${id}`,
+      thumbnails: youtubeThumbnails(id),
     });
   } catch (error) {
     const message =
