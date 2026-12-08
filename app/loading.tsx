@@ -8,9 +8,9 @@ export default function Loading() {
             key={i}
             className="petal"
             style={{
-              left: `${Math.random() * 100}%`,
-              animationDelay: `${Math.random() * 4}s`,
-              animationDuration: `${4 + Math.random() * 3}s`,
+              left: `${(i * 37) % 100}%`,
+              animationDelay: `${(i % 8) * 0.5}s`,
+              animationDuration: `${4 + (i % 6) * 0.5}s`,
             }}
           />
         ))}

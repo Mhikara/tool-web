@@ -23,9 +23,9 @@ export function cacheHeaders(opts: CacheOpts = {}) {
   const swr = opts.swr ?? maxAge * 2;
 
   return {
-    "Cache-Control": `public, s-maxage=\( {maxAge}, stale-while-revalidate= \){swr}`,
-    "CDN-Cache-Control": `public, s-maxage=\( {maxAge}, stale-while-revalidate= \){swr}`,
-    "Vercel-CDN-Cache-Control": `public, s-maxage=\( {maxAge}, stale-while-revalidate= \){swr}`,
+    "Cache-Control": `public, s-maxage=${maxAge}, stale-while-revalidate=${swr}`,
+    "CDN-Cache-Control": `public, s-maxage=${maxAge}, stale-while-revalidate=${swr}`,
+    "Vercel-CDN-Cache-Control": `public, s-maxage=${maxAge}, stale-while-revalidate=${swr}`,
   };
 }
 

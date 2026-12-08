@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, safeFetchBuffer, UrlGuardError } from "@/lib/urlGuard";
-import { isAllowedPageUrl, mediaFromOpenGraph, parseRedditJson, parseSoundCloudHtml } from "@/lib/publicMedia";
+import { isAllowedPageUrl, mediaFromOpenGraph } from "@/lib/publicMedia";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // File worker vendor di public/ bukan kode aplikasi:
+    "public/**",
   ]),
 ]);
 

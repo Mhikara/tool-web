@@ -44,11 +44,12 @@ function ToolCard({
 
 export default function Dashboard() {
   const [history, setHistory] = useState<DownloadRecord[]>([]);
-  const [q, setQ] = useState("");
 
   useEffect(() => {
-    setHistory(listDownloads());
+    const frame = requestAnimationFrame(() => setHistory(listDownloads()));
+    return () => cancelAnimationFrame(frame);
   }, []);
+  const [q, setQ] = useState("");
 
   const filteredDownloads = useMemo(() => {
     const query = q.trim().toLowerCase();

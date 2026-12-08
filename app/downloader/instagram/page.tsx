@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 
 interface MediaItem {
   type: "video" | "image";
@@ -27,23 +27,26 @@ export default function InstagramDownloaderPage() {
   const [error, setError] = useState("");
   const [results, setResults] = useState<MediaItem[]>([]);
   const [history, setHistory] = useState<SavedMedia[]>([]);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = localStorage.getItem("ig_downloader_history");
+        if (saved) setHistory(JSON.parse(saved) as SavedMedia[]);
+      } catch (e) {
+        console.error("Gagal membaca LocalStorage", e);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const [downloadingFormat, setDownloadingFormat] = useState<string | null>(null);
 
-  // 1. Ambil data dari Local Storage
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("ig_downloader_history");
-      if (saved) setHistory(JSON.parse(saved));
-    } catch (e) {
-      console.error("Gagal membaca LocalStorage", e);
-    }
-  }, []);
 
   // 2. Simpan Riwayat Unduhan ke Local Storage
   const saveToLocalStorage = (mediaUrl: string, quality: "HD" | "SD", type: "video" | "image", sourceUrl: string) => {
     try {
       const newItem: SavedMedia = {
-        id: `${Date.now()}`,
+        id: `${mediaUrl}-${quality}`,
         sourceUrl,
         mediaUrl,
         quality,
