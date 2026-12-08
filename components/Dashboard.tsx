@@ -133,6 +133,13 @@ export default function Dashboard() {
           </h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <ToolCard
+              href="/konverter"
+              icon="🎬"
+              title="Konverter File Saya"
+              desc="Ubah video milik sendiri ke 144-720p atau audio, proses di perangkat"
+              tag="MP4/WebM/Audio"
+            />
+            <ToolCard
               href="/bypasser"
               icon="🔓"
               title="Premium Bypasser"
