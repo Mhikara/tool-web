@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
-import { fileCached, jsonError, cacheHeaders } from "@/lib/apiCache";
+import { fileCached, jsonError } from "@/lib/apiCache";
+import { safeFetchBuffer, checkRateLimit, UrlGuardError } from "@/lib/urlGuard";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -10,28 +11,25 @@ export async function GET(req: NextRequest) {
 
   if (!url) return jsonError("URL file wajib diisi", 400);
 
+  if (!checkRateLimit(req, "tiktok-file")) return jsonError("Terlalu banyak permintaan", 429);
   try {
-    const res = await fetch(url, {
+    const { buffer, contentType } = await safeFetchBuffer(url, {
+      maxBytes: 50 * 1024 * 1024,
+      timeoutMs: 30000,
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         Referer: "https://www.tiktok.com/",
       },
-      // File dari CDN sumber: cache 1 jam di Next
-      next: { revalidate: 3600 },
     });
 
-    if (!res.ok) return jsonError("Gagal mengambil file dari sumber", 502);
-
-    const contentType = res.headers.get("content-type") || "application/octet-stream";
-    const buffer = await res.arrayBuffer();
-
-    return fileCached(buffer, contentType, filename, {
+    return fileCached(new Uint8Array(buffer), contentType, filename, {
       maxAge: 3600,   // 1 jam di CDN
       swr: 86400,     // 24 jam stale-while-revalidate
     });
   } catch (err) {
-    console.error("[tiktok-file]", err);
-    return jsonError("Gagal memproses file", 500);
+    const status = err instanceof UrlGuardError ? err.status : 500;
+    const message = err instanceof UrlGuardError ? err.message : "Gagal memproses file";
+    return jsonError(message, status);
   }
 }
