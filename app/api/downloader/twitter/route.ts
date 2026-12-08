@@ -123,7 +123,7 @@ export async function POST(req: NextRequest) {
       : [];
 
     const videos = media.filter(
-      (item: any) =>
+      (item: { type?: string; url?: string; bitrate?: number }) =>
         (item?.type === "video" || item?.type === "gif") &&
         validMediaUrl(item?.url)
     );

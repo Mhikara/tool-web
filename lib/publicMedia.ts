@@ -43,7 +43,7 @@ export function mediaFromOpenGraph(html: string, fallbackTitle: string): PublicM
 }
 
 export function parseRedditJson(data: unknown): PublicMedia | null {
-  const post = (data as any)?.[0]?.data?.children?.[0]?.data;
+  const post = (data as { data?: { children?: { data?: Record<string, unknown> }[] } }[] | null)?.[0]?.data?.children?.[0]?.data as { title?: unknown; author?: unknown; thumbnail?: unknown; media?: { reddit_video?: { fallback_url?: unknown } }; secure_media?: { reddit_video?: { fallback_url?: unknown } }; url_overridden_by_dest?: unknown; url?: unknown } | undefined;
   if (!post) return null;
   const title = typeof post.title === "string" ? post.title : "Postingan Reddit";
   const author = typeof post.author === "string" ? post.author : null;

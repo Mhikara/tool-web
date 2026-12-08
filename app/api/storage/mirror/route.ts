@@ -31,10 +31,10 @@ export async function POST(req: NextRequest) {
       path: result.path,
       message: "File tersimpan di external storage",
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("[storage/mirror]", err);
     return NextResponse.json(
-      { error: err?.message || "Gagal menyimpan ke storage" },
+      { error: err instanceof Error ? err.message : "Gagal menyimpan ke storage" },
       { status: 500 }
     );
   }

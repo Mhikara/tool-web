@@ -110,10 +110,10 @@ export async function POST(req: NextRequest) {
       200,
       { maxAge: 300, swr: 900 }
     );
-  } catch (err: any) {
+  } catch (err) {
     console.error("[tiktok]", err);
     return jsonError(
-      err?.message || "Terjadi kesalahan saat memproses TikTok",
+      err instanceof Error ? err.message : "Terjadi kesalahan saat memproses TikTok",
       500
     );
   }
