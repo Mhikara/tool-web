@@ -17,8 +17,8 @@ export const downloaderTools: DownloaderTool[] = [
   {
     slug: "instagram",
     title: "Instagram",
-    description: "Download video & foto",
-    tag: "HD",
+    description: "Tampilkan embed resmi postingan/Reels publik",
+    tag: "Embed",
     icon: "📷",
   },
   {
@@ -66,8 +66,8 @@ export const downloaderTools: DownloaderTool[] = [
   {
     slug: "soundcloud",
     title: "SoundCloud",
-    description: "Download audio publik bila stream tersedia",
-    tag: "MP3",
+    description: "Putar track publik lewat pemutar embed resmi",
+    tag: "Embed",
     icon: "☁",
   },
 ];
