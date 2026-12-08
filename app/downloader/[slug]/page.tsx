@@ -5,81 +5,23 @@ import { notFound } from "next/navigation";
 import { addDownload } from "@/lib/localDownloadDb";
 import PlatformIcon from "@/components/PlatformIcon";
 
-type MediaResult = {
-  title?: string;
-  cover?: string;
-  author?: { username?: string; name?: string };
-  duration?: number;
-  downloadVideoHd?: string;
-  videoHd?: string;
-  downloadVideo?: string;
-  videoNormal?: string;
-  videoUrl?: string;
-  downloadAudio?: string;
-  audioUrl?: string;
-  images?: string[];
-  imageHd?: string;
-  imageUrl?: string;
-  downloadImage?: string;
-  note?: string;
-};
-
-type SpotifyTrack = {
-  id?: string;
-  name?: string;
-  artist?: string;
-  cover?: string | null;
-  spotifyUrl?: string | null;
-};
-
-type TiktokSearchResult = {
-  title?: string;
-  cover?: string;
-  author?: string;
-  videoUrl?: string | null;
-  audioUrl?: string | null;
-};
-
-type YoutubeInfo = {
-  id?: string;
-  title?: string;
-  channel?: string;
-  duration?: number;
-  thumbnail?: string;
-  embedUrl?: string;
-};
-
-type TwitterResult = {
-  title?: string;
-  username?: string;
-  author?: string;
-  thumbnail?: string | null;
-  mediaUrl?: string;
-};
-
-type GenericResult = {
-  title?: string;
-  author?: string | null;
-  thumbnail?: string | null;
-  mediaUrl?: string;
-  mediaType?: "video" | "image" | "audio";
-};
-
-function errMessage(e: unknown, fallback: string): string {
-  return e instanceof Error && e.message ? e.message : fallback;
-}
+type MediaResult = { title?: string; cover?: string; author?: { username?: string; name?: string }; duration?: number; downloadVideoHd?: string; videoHd?: string; downloadVideo?: string; videoNormal?: string; videoUrl?: string; downloadAudio?: string; audioUrl?: string; images?: string[]; imageHd?: string; imageUrl?: string; downloadImage?: string; note?: string };
+type SpotifyTrack = { id?: string; name?: string; artist?: string; cover?: string | null; spotifyUrl?: string | null; previewUrl?: string | null; album?: string; duration?: number };
+type TiktokSearchResult = { title?: string; cover?: string; author?: string; videoUrl?: string | null; audioUrl?: string | null };
+type YoutubeInfo = { id?: string; title?: string; channel?: string; duration?: number; thumbnail?: string; embedUrl?: string };
+type TwitterResult = { title?: string; username?: string; author?: string; thumbnail?: string | null; mediaUrl?: string };
+type GenericResult = { title?: string; author?: string | null; thumbnail?: string | null; mediaUrl?: string; mediaType?: "video" | "image" | "audio" };
+function errMessage(e: unknown, fallback: string): string { return e instanceof Error && e.message ? e.message : fallback; }
 
 export default function DownloaderDetail({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const tool = getDownloaderBySlug(slug);
-  if (!tool) return notFound();
-
   const [input, setInput] = useState("");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<MediaResult | null>(null);
   const [tracks, setTracks] = useState<SpotifyTrack[]>([]);
-  const [spotifyUnavailable, setSpotifyUnavailable] = useState(false);
+  const [spotifyNote, setSpotifyNote] = useState("");
   const [tiktokMode, setTiktokMode] = useState<"link" | "search">("link");
   const [tiktokResults, setTiktokResults] = useState<TiktokSearchResult[]>([]);
   const [ytInfo, setYtInfo] = useState<YoutubeInfo | null>(null);
@@ -87,6 +29,7 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
   const [genericResult, setGenericResult] = useState<GenericResult | null>(null);
   const genericSlugs = ["facebook", "pinterest", "reddit", "soundcloud"];
   const isGeneric = genericSlugs.includes(slug);
+  if (!tool) return notFound();
 
   const wrap = { background: "#0B0710", minHeight: "100vh", color: "#F3EEFA", fontFamily: "sans-serif", padding: 24 };
   const inputStyle = {
@@ -118,23 +61,6 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
     finally { setLoading(false); }
   };
 
-  const handleYoutubeDownload = async (format: "mp4" | "mp3", itag?: number) => {
-    setLoading(true); setStatus("Mengunduh...");
-    try {
-      const res = await fetch("/api/downloader/youtube", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: input, action: "download", format, itag }),
-      });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error || "Gagal"); }
-      const blob = await res.blob();
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "youtube." + format;
-      a.click();
-      setStatus("Selesai diunduh.");
-    } catch (e) { setStatus(errMessage(e, "Gagal mengunduh.")); }
-    finally { setLoading(false); }
-  };
 
   const handleTiktok = async () => {
     if (!input.trim()) { setStatus("Tempel link TikTok dulu."); return; }
@@ -216,18 +142,41 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
   };
 
   const handleSpotifySearch = async () => {
-    setLoading(true); setStatus("Mencari..."); setTracks([]); setSpotifyUnavailable(false);
+    if (!input.trim()) { setStatus("Tempel link track Spotify dulu."); return; }
+    setLoading(true); setStatus("Mengambil lagu dari Spotify..."); setTracks([]); setSpotifyNote("");
     try {
       const res = await fetch("/api/downloader/spotify", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: input }),
+        body: JSON.stringify({ query: input.trim(), action: "info" }),
       });
       const data = await res.json();
-      if (data.unavailable) { setSpotifyUnavailable(true); setStatus(""); return; }
       if (!res.ok) throw new Error(data.error || "Gagal");
       setTracks(data.tracks || []);
+      setSpotifyNote(data.note || "");
       setStatus((data.tracks && data.tracks.length) ? "" : "Tidak ada hasil.");
-    } catch (e) { setStatus(errMessage(e, "Gagal mencari.")); }
+    } catch (e) { setStatus(errMessage(e, "Gagal memproses Spotify.")); }
+    finally { setLoading(false); }
+  };
+
+  const handleSpotifyDownload = async (track: SpotifyTrack) => {
+    if (!track.previewUrl) return;
+    setLoading(true); setStatus("Mengunduh preview Spotify...");
+    try {
+      const res = await fetch("/api/downloader/spotify", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "download", mediaUrl: track.previewUrl }),
+      });
+      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Gagal mengunduh preview."); }
+      const blob = await res.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "spotify-preview-30-detik.mp3";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+      setStatus("Preview berhasil diunduh.");
+    } catch (e) { setStatus(errMessage(e, "Gagal mengunduh preview.")); }
     finally { setLoading(false); }
   };
 
@@ -356,7 +305,7 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
         <input
           type="text"
           placeholder={
-            slug === "spotify" ? "Cari judul lagu atau artis..." :
+            slug === "spotify" ? "Tempel link track Spotify (open.spotify.com/track/...)" :
             slug === "tiktok" && tiktokMode === "search" ? "Cari video TikTok..." :
             slug === "youtube" ? "Tempel URL YouTube..." :
             "Paste link di sini..."
@@ -407,7 +356,7 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
           <button type="button" disabled={loading} onClick={handleTiktokSearch} style={btnStyle}>{loading ? "Mencari..." : "Cari Video"}</button>
         )}
         {slug === "instagram" && <button type="button" disabled={loading} onClick={handleInstagram} style={btnStyle}>Ambil Media</button>}
-        {slug === "spotify" && <button type="button" disabled={loading} onClick={handleSpotifySearch} style={btnStyle}>Cari Lagu</button>}
+        {slug === "spotify" && <button type="button" disabled={loading} onClick={handleSpotifySearch} style={{ ...btnStyle, background: "#1DB954" }}>{loading ? "Memproses..." : "Ambil Lagu"}</button>}
         {slug === "twitter" && <button type="button" disabled={loading} onClick={handleTwitter} style={btnStyle}>{loading ? "Memproses..." : "Ambil Video"}</button>}
         {isGeneric && <button type="button" disabled={loading} onClick={handleGeneric} style={btnStyle}>{loading ? "Memproses..." : "Ambil Media"}</button>}
 
@@ -463,9 +412,14 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
           </div>
         )}
 
-        {spotifyUnavailable && (
-          <div style={{ marginTop: 16, padding: 16, background: "rgba(168,85,247,0.1)", border: "1px solid rgba(168,85,247,0.3)", borderRadius: 12, fontSize: 13, color: "#C4B5FD" }}>
-            Fitur Spotify belum aktif. Tambah SPOTIFY_CLIENT_ID & SECRET di Vercel Env.
+        {slug === "spotify" && (
+          <p style={{ marginTop: 12, fontSize: 12, color: "#9C90AC", lineHeight: 1.6 }}>
+            Tempel link track Spotify untuk mendengar dan mengunduh preview resmi 30 detik dari Spotify, bukan lagu penuh. Pencarian judul hanya aktif bila API Spotify dikonfigurasi.
+          </p>
+        )}
+        {spotifyNote && (
+          <div style={{ marginTop: 16, padding: 16, background: "rgba(29,185,84,0.1)", border: "1px solid rgba(29,185,84,0.3)", borderRadius: 12, fontSize: 13, color: "#A7F3C5" }}>
+            {spotifyNote}
           </div>
         )}
 
@@ -588,6 +542,15 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
                       allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
                       loading="lazy"
                     />
+                  )}
+                  {t.previewUrl && (
+                    <>
+                      <audio controls preload="metadata" src={t.previewUrl} style={{ width: "100%", marginTop: 8 }} />
+                      <button type="button" disabled={loading} onClick={() => handleSpotifyDownload(t)}
+                        style={{ ...btnStyle, marginTop: 8, padding: 10, fontSize: 13, background: "#1DB954" }}>
+                        Download Preview MP3 (30 detik)
+                      </button>
+                    </>
                   )}
                   {t.spotifyUrl && (
                     <a href={t.spotifyUrl} target="_blank" rel="noopener noreferrer"
