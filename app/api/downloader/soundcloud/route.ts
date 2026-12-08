@@ -1,55 +1,78 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, safeFetchBuffer, UrlGuardError } from "@/lib/urlGuard";
-import { isAllowedPageUrl, parseSoundCloudHtml } from "@/lib/publicMedia";
+import { extractSoundCloudPlayerUrl, parseSoundCloudUrl } from "@/lib/embed";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-const PAGE_HOSTS = ["soundcloud.com"];
-const MEDIA_SUFFIXES = ["sndcdn.com"];
-const LABEL = "SoundCloud";
-const MAX_BYTES = 50 * 1024 * 1024;
-const UA = { "User-Agent": "Mozilla/5.0 (compatible; ToolWeb/1.0)" };
-
-function fail(error: unknown, fallback: string) {
-  if (error instanceof UrlGuardError) return NextResponse.json({ error: error.message }, { status: error.status });
-  console.error("[soundcloud-downloader]", error);
-  return NextResponse.json({ error: fallback }, { status: 500 });
-}
-
+// Penampil embed resmi SoundCloud lewat oEmbed publik (tanpa API key).
+// Unduhan hanya tersedia bila pemilik track mengaktifkannya di SoundCloud;
+// fitur ini menampilkan pemutar resmi + tautan asli.
 export async function POST(req: NextRequest) {
   try {
-    if (!checkRateLimit(req, "soundcloud-downloader")) {
+    if (!checkRateLimit(req, "soundcloud-embed")) {
       return NextResponse.json({ error: "Terlalu banyak permintaan, coba lagi sebentar." }, { status: 429 });
     }
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
     const action = body?.action || "info";
-
     if (action === "download") {
-      if (typeof body?.mediaUrl !== "string") return NextResponse.json({ error: "URL media tidak valid." }, { status: 400 });
-      const { buffer, contentType } = await safeFetchBuffer(body.mediaUrl, {
-        allowedSuffixes: MEDIA_SUFFIXES, maxBytes: MAX_BYTES, timeoutMs: 25000, headers: UA,
-        contentTypePrefixes: ["video/", "image/", "audio/", "application/octet-stream"],
-      });
-      const ext = contentType.includes("mp4") ? "mp4" : contentType.includes("mpeg") || contentType.includes("mp3") ? "mp3" : contentType.includes("png") ? "png" : contentType.includes("webp") ? "webp" : contentType.startsWith("audio/") ? "mp3" : contentType.startsWith("video/") ? "mp4" : "jpg";
-      return new NextResponse(new Uint8Array(buffer), { status: 200, headers: {
-        "Content-Type": contentType,
-        "Content-Disposition": `attachment; filename="soundcloud-media.${ext}"`,
-        "Content-Length": String(buffer.length),
-        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
-      }});
+      return NextResponse.json(
+        { error: "Unduhan langsung tidak tersedia di sini. Bila pemilik track mengaktifkan download, tombol unduh tersedia di halaman SoundCloud aslinya." },
+        { status: 400 }
+      );
     }
-    if (action !== "info") return NextResponse.json({ error: "Aksi tidak valid." }, { status: 400 });
-
-    const page = isAllowedPageUrl(body?.url, PAGE_HOSTS);
-    if (!page) return NextResponse.json({ error: `Masukkan link ${LABEL} publik yang valid.` }, { status: 400 });
-
-    const { buffer } = await safeFetchBuffer(page.toString(), { allowedSuffixes: PAGE_HOSTS, maxBytes: 2 * 1024 * 1024, timeoutMs: 15000, headers: UA, contentTypePrefixes: ["text/html"] });
-    const media = parseSoundCloudHtml(buffer.toString("utf8"));
-
-    if (!media) return NextResponse.json({ error: `Media publik tidak ditemukan di link ${LABEL} ini. Platform mungkin memblokir akses atau kontennya tidak publik.` }, { status: 404 });
-    return NextResponse.json({ success: true, ...media, sourceUrl: page.toString() });
+    if (action !== "info" && action !== "embed") {
+      return NextResponse.json({ error: "Aksi tidak valid." }, { status: 400 });
+    }
+    const parsed = parseSoundCloudUrl(body?.url);
+    if (!parsed) {
+      return NextResponse.json(
+        { error: "Masukkan link track/set SoundCloud publik yang valid (soundcloud.com/artis/judul)." },
+        { status: 400 }
+      );
+    }
+    const oembed = new URL("https://soundcloud.com/oembed");
+    oembed.searchParams.set("format", "json");
+    oembed.searchParams.set("url", parsed.sourceUrl);
+    oembed.searchParams.set("maxheight", "166");
+    let data: Record<string, unknown>;
+    try {
+      const { buffer } = await safeFetchBuffer(oembed.toString(), {
+        allowedSuffixes: ["soundcloud.com"],
+        maxBytes: 512 * 1024,
+        timeoutMs: 15000,
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; ToolWeb/1.0)" },
+        contentTypePrefixes: ["application/json"],
+      });
+      data = JSON.parse(buffer.toString("utf8")) as Record<string, unknown>;
+    } catch (error) {
+      if (error instanceof UrlGuardError && error.status === 400) throw error;
+      return NextResponse.json(
+        { error: "Embed resmi tidak tersedia untuk link ini. Pastikan track publik dan embed diizinkan pemiliknya." },
+        { status: 404 }
+      );
+    }
+    const playerUrl = extractSoundCloudPlayerUrl(data.html);
+    if (!playerUrl) {
+      return NextResponse.json(
+        { error: "Pemutar embed SoundCloud tidak ditemukan untuk link ini." },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json({
+      success: true,
+      title: typeof data.title === "string" ? data.title : "SoundCloud",
+      author: typeof data.author_name === "string" ? data.author_name : null,
+      thumbnail: typeof data.thumbnail_url === "string" ? data.thumbnail_url : null,
+      embedUrl: playerUrl,
+      sourceUrl: parsed.sourceUrl,
+      note: "Diputar lewat pemutar embed resmi SoundCloud. Unduhan hanya tersedia bila pemilik track mengaktifkannya di SoundCloud.",
+    });
   } catch (error) {
-    return fail(error, `Gagal memproses link ${LABEL}.`);
+    if (error instanceof UrlGuardError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    console.error("[soundcloud-embed]", error);
+    return NextResponse.json({ error: "Gagal memproses link SoundCloud." }, { status: 500 });
   }
 }

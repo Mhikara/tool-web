@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, safeFetchBuffer } from "@/lib/urlGuard";
+import { parseInstagramUrl } from "@/lib/embed";
 
 const ENGINE_URL = (
   process.env.INSTAGRAM_ENGINE_URL || "http://127.0.0.1:8765"
@@ -54,6 +56,45 @@ async function engineInfo(url: string) {
   }
 
   return data;
+}
+
+
+// Penampil embed resmi Meta oEmbed (tanpa token untuk konten publik).
+// Hanya menampilkan embed + tautan asli; unduhan media orang lain tidak
+// tersedia lewat jalur resmi Meta.
+async function embedInfo(request: Request, rawUrl: unknown) {
+  if (!checkRateLimit(request, "instagram-embed")) {
+    return NextResponse.json({ error: "Terlalu banyak permintaan, coba lagi sebentar." }, { status: 429 });
+  }
+  const parsed = parseInstagramUrl(rawUrl);
+  if (!parsed) {
+    return NextResponse.json(
+      { error: "Masukkan link postingan/Reels Instagram publik yang valid (instagram.com/p/... atau /reel/...)." },
+      { status: 400 }
+    );
+  }
+  const oembed = new URL("https://graph.facebook.com/v25.0/instagram_oembed");
+  oembed.searchParams.set("url", parsed.sourceUrl);
+  oembed.searchParams.set("maxwidth", "540");
+  try {
+    await safeFetchBuffer(oembed.toString(), {
+      allowedSuffixes: ["facebook.com"],
+      maxBytes: 512 * 1024,
+      timeoutMs: 15000,
+      contentTypePrefixes: ["application/json"],
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Embed resmi tidak tersedia untuk link ini. Pastikan postingan publik dan embed diizinkan pemiliknya, atau buka tautan aslinya di Instagram." },
+      { status: 404 }
+    );
+  }
+  return NextResponse.json({
+    success: true,
+    embedUrl: parsed.embedUrl,
+    sourceUrl: parsed.sourceUrl,
+    note: "Ditampilkan lewat embed resmi Instagram. Unduhan media orang lain tidak tersedia lewat jalur resmi Meta; gunakan fitur simpan/unduh di aplikasi Instagram bila pemiliknya mengizinkan.",
+  });
 }
 
 export async function GET(request: Request) {
@@ -147,6 +188,7 @@ export async function POST(request: Request) {
     if (!isRecord(body)) {
       return NextResponse.json({ error: "Permintaan tidak valid." }, { status: 400 });
     }
+    if (body.action === "embed") return embedInfo(request, body.url);
 
     const cleanUrl = cleanInstagramUrl(body.url);
     let formatId = body.format_id;

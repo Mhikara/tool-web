@@ -11,6 +11,7 @@ type TiktokSearchResult = { title?: string; cover?: string; author?: string; vid
 type YoutubeInfo = { id?: string; title?: string; channel?: string; duration?: number; thumbnail?: string; embedUrl?: string };
 type TwitterResult = { title?: string; username?: string; author?: string; thumbnail?: string | null; mediaUrl?: string };
 type GenericResult = { title?: string; author?: string | null; thumbnail?: string | null; mediaUrl?: string; mediaType?: "video" | "image" | "audio" };
+type EmbedResult = { title?: string; author?: string | null; thumbnail?: string | null; embedUrl?: string; sourceUrl?: string; note?: string };
 function errMessage(e: unknown, fallback: string): string { return e instanceof Error && e.message ? e.message : fallback; }
 
 export default function DownloaderDetail({ params }: { params: Promise<{ slug: string }> }) {
@@ -27,7 +28,8 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
   const [ytInfo, setYtInfo] = useState<YoutubeInfo | null>(null);
   const [twitterResult, setTwitterResult] = useState<TwitterResult | null>(null);
   const [genericResult, setGenericResult] = useState<GenericResult | null>(null);
-  const genericSlugs = ["facebook", "pinterest", "reddit", "soundcloud"];
+  const [embedResult, setEmbedResult] = useState<EmbedResult | null>(null);
+  const genericSlugs = ["facebook", "pinterest", "reddit"];
   const isGeneric = genericSlugs.includes(slug);
   if (!tool) return notFound();
 
@@ -101,43 +103,19 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
     finally { setLoading(false); }
   };
 
-  const forceDownload = async (href: string, filename: string) => {
-    const res = await fetch(href);
-    if (!res.ok) throw new Error("Gagal unduh file");
-    const blob = await res.blob();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(a.href);
-  };
 
-  const handleInstagram = async () => {
-    if (!input.trim()) { setStatus("Tempel link Instagram dulu."); return; }
-    setLoading(true); setStatus("Memproses..."); setResult(null);
+  const handleEmbed = async () => {
+    if (!input.trim()) { setStatus(`Tempel link ${tool.title} dulu.`); return; }
+    setLoading(true); setStatus("Mengambil embed resmi..."); setEmbedResult(null);
     try {
-      const res = await fetch("/api/downloader/instagram", {
+      const res = await fetch(`/api/downloader/${slug}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: input }),
+        body: JSON.stringify({ url: input.trim(), action: "embed" }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Gagal");
-      setResult(data);
-      // Langsung unduh: prioritas video, kalau tidak ada pakai foto
-      if (data.downloadVideo) {
-        setStatus("Mengunduh video...");
-        await forceDownload(data.downloadVideo, "instagram-video.mp4");
-        setStatus("Video berhasil diunduh.");
-      } else if (data.downloadImage) {
-        setStatus("Mengunduh foto...");
-        await forceDownload(data.downloadImage, "instagram-foto.jpg");
-        setStatus("Foto berhasil diunduh.");
-      } else {
-        setStatus("Media ditemukan, tapi link unduh kosong.");
-      }
-    } catch (e) { setStatus(errMessage(e, "Gagal memproses.")); }
+      if (!res.ok) throw new Error(data.error || "Gagal mengambil embed.");
+      setEmbedResult(data); setStatus("");
+    } catch (e) { setStatus(errMessage(e, "Gagal memproses link.")); }
     finally { setLoading(false); }
   };
 
@@ -355,7 +333,8 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
         {slug === "tiktok" && tiktokMode === "search" && (
           <button type="button" disabled={loading} onClick={handleTiktokSearch} style={btnStyle}>{loading ? "Mencari..." : "Cari Video"}</button>
         )}
-        {slug === "instagram" && <button type="button" disabled={loading} onClick={handleInstagram} style={btnStyle}>Ambil Media</button>}
+        {slug === "instagram" && <button type="button" disabled={loading} onClick={handleEmbed} style={btnStyle}>{loading ? "Memproses..." : "Tampilkan Embed Resmi"}</button>}
+        {slug === "soundcloud" && <button type="button" disabled={loading} onClick={handleEmbed} style={{ ...btnStyle, background: "#FF5500" }}>{loading ? "Memproses..." : "Tampilkan Pemutar Resmi"}</button>}
         {slug === "spotify" && <button type="button" disabled={loading} onClick={handleSpotifySearch} style={{ ...btnStyle, background: "#1DB954" }}>{loading ? "Memproses..." : "Ambil Lagu"}</button>}
         {slug === "twitter" && <button type="button" disabled={loading} onClick={handleTwitter} style={btnStyle}>{loading ? "Memproses..." : "Ambil Video"}</button>}
         {isGeneric && <button type="button" disabled={loading} onClick={handleGeneric} style={btnStyle}>{loading ? "Memproses..." : "Ambil Media"}</button>}
@@ -475,24 +454,23 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
           </div>
         )}
 
-        {result && slug === "instagram" && (
-          <div style={{ marginTop: 20, background: "#1C1226", borderRadius: 12, padding: 16 }}>
-            {(result.cover || result.imageHd || result.imageUrl) && (
-              <img src={result.cover || result.imageHd || result.imageUrl} alt="" style={{ width: "100%", borderRadius: 8, marginBottom: 12 }} />
+        {(slug === "instagram" || slug === "soundcloud") && embedResult && (
+          <div style={{ marginTop: 20, background: "#1C1226", borderRadius: 14, padding: 16, border: "1px solid rgba(255,255,255,0.08)" }}>
+            {embedResult.title && <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>{embedResult.title}</div>}
+            {embedResult.author && <div style={{ fontSize: 12, color: "#C4B5FD", marginBottom: 12 }}>{embedResult.author}</div>}
+            {embedResult.embedUrl && (
+              <iframe
+                src={embedResult.embedUrl}
+                title={embedResult.title || tool.title}
+                style={{ width: "100%", height: slug === "instagram" ? 560 : 166, border: 0, borderRadius: 10, background: "#fff" }}
+                allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
+                loading="lazy"
+              />
             )}
-            {result.note && (
-              <p style={{ fontSize: 12, color: "#FBBF24", marginBottom: 10 }}>{result.note}</p>
-            )}
-            {(result.downloadVideo || result.videoUrl) && (
-              <a href={result.downloadVideo || ("/api/downloader/instagram/file?url=" + encodeURIComponent(result.videoUrl || "") + "&filename=instagram-reel.mp4")}
-                style={{ ...btnStyle, display: "block", textAlign: "center", textDecoration: "none", marginBottom: 8, background: "linear-gradient(90deg,#7C3AED,#A855F7)" }}>
-                Download Video (Reel)
-              </a>
-            )}
-            {(result.downloadImage || result.imageUrl) && (
-              <a href={result.downloadImage || result.imageUrl}
-                style={{ ...btnStyle, display: "block", textAlign: "center", textDecoration: "none", background: "#374151" }}>
-                Download Cover / Foto
+            {embedResult.note && <p style={{ fontSize: 11, color: "#9C90AC", lineHeight: 1.6, marginTop: 12 }}>{embedResult.note}</p>}
+            {embedResult.sourceUrl && (
+              <a href={embedResult.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", marginTop: 8, color: "#A78BFA", fontSize: 12 }}>
+                Buka tautan asli
               </a>
             )}
           </div>
