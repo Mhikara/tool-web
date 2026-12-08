@@ -8,6 +8,7 @@ import {
   type DownloadRecord,
 } from "@/lib/localDownloadDb";
 import { downloaderTools } from "@/lib/downloaderTools";
+import PlatformIcon from "@/components/PlatformIcon";
 
 function ToolCard({
   href,
@@ -17,7 +18,7 @@ function ToolCard({
   tag,
 }: {
   href: string;
-  icon: string;
+  icon: React.ReactNode;
   title: string;
   desc: string;
   tag: string;
@@ -27,7 +28,7 @@ function ToolCard({
       href={href}
       className="group flex flex-col rounded-2xl bg-zinc-900/50 p-4 ring-1 ring-white/5 transition hover:bg-zinc-900 hover:ring-violet-500/30"
     >
-      <span className="mb-3 text-2xl leading-none">{icon}</span>
+      <span className="mb-3">{icon}</span>
       <span className="text-sm font-semibold text-zinc-100 group-hover:text-white">
         {title}
       </span>
@@ -111,7 +112,7 @@ export default function Dashboard() {
                 <ToolCard
                   key={tool.slug}
                   href={`/downloader/${tool.slug}`}
-                  icon={tool.icon}
+                  icon={<PlatformIcon slug={tool.slug} title={tool.title} />}
                   title={tool.title}
                   desc={tool.description}
                   tag={tool.tag}

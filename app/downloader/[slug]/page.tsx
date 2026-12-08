@@ -3,6 +3,7 @@ import { useState, use } from "react";
 import { getDownloaderBySlug } from "@/lib/downloaderTools";
 import { notFound } from "next/navigation";
 import { addDownload } from "@/lib/localDownloadDb";
+import PlatformIcon from "@/components/PlatformIcon";
 
 export default function DownloaderDetail({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
@@ -278,7 +279,7 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
   return (
     <div style={wrap}>
       <div style={{ maxWidth: 480, margin: "0 auto" }}>
-        <h1 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>{tool.icon} {tool.title}</h1>
+        <h1 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4, display: "flex", alignItems: "center", gap: 10 }}><PlatformIcon slug={tool.slug} title={tool.title} size={36} /> {tool.title}</h1>
         <p style={{ color: "#9C90AC", fontSize: 13, marginBottom: 20 }}>{tool.description}</p>
 
         {slug === "tiktok" && (
