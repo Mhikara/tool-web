@@ -38,7 +38,7 @@ export const downloaderTools: DownloaderTool[] = [
   {
     slug: "spotify",
     title: "Spotify Downloader",
-    description: "Cari lagu, preview audio dan unduh Spotify ke MP3",
+    description: "Tempel link track, dengar & unduh preview resmi 30 detik",
     tag: "MP3",
     icon: "🎧",
   },

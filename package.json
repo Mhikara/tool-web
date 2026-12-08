@@ -7,7 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test tests/urlGuard.test.ts tests/publicMedia.test.ts"
+    "test": "node --experimental-strip-types --test tests/urlGuard.test.ts tests/publicMedia.test.ts tests/spotify.test.ts"
   },
   "dependencies": {
     "@distube/ytdl-core": "^5.2.1",
