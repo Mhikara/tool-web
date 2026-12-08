@@ -19,6 +19,9 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
   const [tiktokResults, setTiktokResults] = useState<any[]>([]);
   const [ytInfo, setYtInfo] = useState<any>(null);
   const [twitterResult, setTwitterResult] = useState<any>(null);
+  const [genericResult, setGenericResult] = useState<any>(null);
+  const genericSlugs = ["facebook", "pinterest", "reddit", "soundcloud"];
+  const isGeneric = genericSlugs.includes(slug);
 
   const wrap = { background: "#0B0710", minHeight: "100vh", color: "#F3EEFA", fontFamily: "sans-serif", padding: 24 };
   const inputStyle = {
@@ -229,6 +232,43 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
     }
   };
 
+
+  const handleGeneric = async () => {
+    if (!input.trim()) { setStatus(`Tempel link ${tool.title} dulu.`); return; }
+    setLoading(true); setStatus(`Mengambil media dari ${tool.title}...`); setGenericResult(null);
+    try {
+      const res = await fetch(`/api/downloader/${slug}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: input.trim(), action: "info" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal mengambil media.");
+      setGenericResult(data); setStatus("");
+    } catch (e: any) { setStatus(e.message || `Gagal memproses link ${tool.title}.`); }
+    finally { setLoading(false); }
+  };
+
+  const handleGenericDownload = async () => {
+    if (!genericResult?.mediaUrl) return;
+    setLoading(true); setStatus("Mengunduh...");
+    try {
+      const res = await fetch(`/api/downloader/${slug}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "download", mediaUrl: genericResult.mediaUrl }),
+      });
+      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Gagal mengunduh."); }
+      const blob = await res.blob();
+      const ext = genericResult.mediaType === "audio" ? "mp3" : genericResult.mediaType === "video" ? "mp4" : "jpg";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${slug}-media.${ext}`;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(a.href);
+      setStatus("Berhasil diunduh.");
+    } catch (e: any) { setStatus(e.message || "Gagal mengunduh."); }
+    finally { setLoading(false); }
+  };
+
   const fmtDuration = (sec: number) => {
     const m = Math.floor(sec / 60);
     const s = String(sec % 60).padStart(2, "0");
@@ -304,6 +344,7 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
         {slug === "instagram" && <button type="button" disabled={loading} onClick={handleInstagram} style={btnStyle}>Ambil Media</button>}
         {slug === "spotify" && <button type="button" disabled={loading} onClick={handleSpotifySearch} style={btnStyle}>Cari Lagu</button>}
         {slug === "twitter" && <button type="button" disabled={loading} onClick={handleTwitter} style={btnStyle}>{loading ? "Memproses..." : "Ambil Video"}</button>}
+        {isGeneric && <button type="button" disabled={loading} onClick={handleGeneric} style={btnStyle}>{loading ? "Memproses..." : "Ambil Media"}</button>}
 
         {status && <p style={{ marginTop: 12, fontSize: 13, color: "#9C90AC" }}>{status}</p>}
 
@@ -336,6 +377,26 @@ export default function DownloaderDetail({ params }: { params: Promise<{ slug: s
 
 
 
+
+
+        {isGeneric && genericResult && (
+          <div style={{ marginTop: 20, padding: 16, borderRadius: 14, background: "#1C1226", border: "1px solid rgba(255,255,255,0.08)" }}>
+            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 6 }}>{genericResult.title || tool.title}</div>
+            {genericResult.author && <div style={{ fontSize: 12, color: "#C4B5FD", marginBottom: 12 }}>{genericResult.author}</div>}
+            {genericResult.mediaType === "video" && (
+              <video controls playsInline preload="metadata" poster={genericResult.thumbnail || undefined} src={genericResult.mediaUrl} style={{ width: "100%", maxHeight: 420, borderRadius: 10, background: "#000" }} />
+            )}
+            {genericResult.mediaType === "image" && (
+              <img src={genericResult.mediaUrl} alt="" style={{ width: "100%", borderRadius: 10 }} />
+            )}
+            {genericResult.mediaType === "audio" && (
+              <audio controls preload="metadata" src={genericResult.mediaUrl} style={{ width: "100%" }} />
+            )}
+            <button type="button" disabled={loading} onClick={handleGenericDownload} style={{ ...btnStyle, marginTop: 14 }}>
+              {loading ? "Mengunduh..." : "Download"}
+            </button>
+          </div>
+        )}
 
         {spotifyUnavailable && (
           <div style={{ marginTop: 16, padding: 16, background: "rgba(168,85,247,0.1)", border: "1px solid rgba(168,85,247,0.3)", borderRadius: 12, fontSize: 13, color: "#C4B5FD" }}>

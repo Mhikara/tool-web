@@ -42,6 +42,34 @@ export const downloaderTools: DownloaderTool[] = [
     tag: "MP3",
     icon: "🎧",
   },
+  {
+    slug: "facebook",
+    title: "Facebook",
+    description: "Download video & foto dari postingan publik",
+    tag: "MP4/JPG",
+    icon: "f",
+  },
+  {
+    slug: "pinterest",
+    title: "Pinterest",
+    description: "Download video & gambar pin publik",
+    tag: "MP4/JPG",
+    icon: "P",
+  },
+  {
+    slug: "reddit",
+    title: "Reddit",
+    description: "Download video & gambar postingan publik",
+    tag: "MP4/JPG",
+    icon: "R",
+  },
+  {
+    slug: "soundcloud",
+    title: "SoundCloud",
+    description: "Download audio publik bila stream tersedia",
+    tag: "MP3",
+    icon: "☁",
+  },
 ];
 
 export function getDownloaderBySlug(slug: string) {
