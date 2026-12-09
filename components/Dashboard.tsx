@@ -140,6 +140,13 @@ export default function Dashboard() {
               tag="MP4/WebM/Audio"
             />
             <ToolCard
+              href="/ai-chat"
+              icon="🤖"
+              title="Chat AI"
+              desc="Ngobrol dengan AI mode Claude atau GPT, riwayat tidak disimpan"
+              tag="AI"
+            />
+            <ToolCard
               href="/cek-username"
               icon="🔎"
               title="Cek Username Saya"

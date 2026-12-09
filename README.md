@@ -13,6 +13,21 @@ Downloader untuk konten publik:
 Fitur lain: bypasser tautan, pemindaian virus, proxy gambar, dan
 storage mirror.
 
+## Chat AI (Claude / GPT)
+
+Halaman `/ai-chat` menyediakan chat AI pilihan mode Claude atau GPT.
+API key hanya dibaca server dari Environment Variables, tidak pernah
+dikirim ke browser, dan riwayat chat tidak disimpan. Pasang di Vercel
+(Production/Preview sesuai kebutuhan), jangan di kode atau chat:
+
+- `ANTHROPIC_API_KEY` — untuk mode Claude (opsional `ANTHROPIC_MODEL`,
+  bawaan `claude-sonnet-4-5`).
+- `OPENAI_API_KEY` — untuk mode GPT (opsional `OPENAI_MODEL`,
+  bawaan `gpt-4o-mini`).
+
+Bila key belum dipasang, halaman menampilkan pesan jujur bahwa mode
+tersebut belum dikonfigurasi. Pemakaian dibatasi 10 pesan/menit per IP.
+
 ## Keamanan
 
 Semua URL yang diambil server divalidasi `lib/urlGuard.ts`:
