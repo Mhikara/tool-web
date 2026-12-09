@@ -140,6 +140,13 @@ export default function Dashboard() {
               tag="MP4/WebM/Audio"
             />
             <ToolCard
+              href="/cek-username"
+              icon="🔎"
+              title="Cek Username Saya"
+              desc="Periksa username milik sendiri di platform publik, hasil tidak disimpan"
+              tag="LACAK"
+            />
+            <ToolCard
               href="/bypasser"
               icon="🔓"
               title="Premium Bypasser"
