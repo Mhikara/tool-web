@@ -42,6 +42,55 @@ function ToolCard({
   );
 }
 
+// Alat berguna untuk kebutuhan sekarang (toko, konten, file sendiri).
+// Premium Bypasser sengaja tidak ditampilkan: tidak berguna untuk toko/konten
+// dan berisiko; rute /bypasser dibiarkan ada agar tautan lama tidak rusak,
+// penghapusan total menunggu keputusan CEO. Lihat docs/audit-fitur-berguna.md.
+const usefulTools = [
+  {
+    href: "/image-generator",
+    icon: "🎨",
+    title: "AI Image Generator",
+    desc: "Buat gambar dari teks, foto jadi anime, edit dan perbaiki kualitas foto",
+    tag: "AI GAMBAR",
+  },
+  {
+    href: "/alat-toko-konten",
+    icon: "🧾",
+    title: "Alat Toko & Konten",
+    desc: "Pesanan WhatsApp, struk, kompres gambar, engagement, zona waktu",
+    tag: "TOKO/KONTEN",
+  },
+  {
+    href: "/konverter",
+    icon: "🎬",
+    title: "Konverter File Saya",
+    desc: "Ubah video milik sendiri ke 144-720p atau audio, proses di perangkat",
+    tag: "MP4/WebM/Audio",
+  },
+  {
+    href: "/cek-username",
+    icon: "🔎",
+    title: "Cek Username Saya",
+    desc: "Periksa username milik sendiri di platform publik, hasil tidak disimpan",
+    tag: "LACAK",
+  },
+  {
+    href: "/kalkulator",
+    icon: "🧮",
+    title: "Kalkulator Kurs & Satuan",
+    desc: "Konversi mata uang, satuan, dan diskon, proses di perangkat",
+    tag: "KALKULATOR",
+  },
+  {
+    href: "/alat-harian",
+    icon: "🧰",
+    title: "Alat Harian",
+    desc: "Harga jual toko, teks/caption, password kuat, gaji prorata, dan hitung tanggal di perangkat",
+    tag: "ALAT",
+  },
+];
+
 export default function Dashboard() {
   const [history, setHistory] = useState<DownloadRecord[]>([]);
 
@@ -60,6 +109,16 @@ export default function Dashboard() {
       (tool) =>
         tool.title.toLowerCase().includes(query) ||
         tool.description.toLowerCase().includes(query)
+    );
+  }, [q]);
+
+  const filteredUseful = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    if (!query) return usefulTools;
+    return usefulTools.filter(
+      (tool) =>
+        tool.title.toLowerCase().includes(query) ||
+        tool.desc.toLowerCase().includes(query)
     );
   }, [q]);
 
@@ -93,7 +152,7 @@ export default function Dashboard() {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Cari platform downloader..."
+            placeholder="Cari alat atau platform..."
             className="w-full rounded-2xl border-0 bg-zinc-900/80 px-4 py-3 text-sm outline-none ring-1 ring-white/10 placeholder:text-zinc-600 focus:ring-violet-500/40"
           />
         </div>
@@ -123,38 +182,22 @@ export default function Dashboard() {
           </section>
         ) : (
           <p className="py-10 text-center text-sm text-zinc-500">
-            Platform downloader tidak ditemukan.
+            Tidak ditemukan.
           </p>
         )}
 
-        <section className="mb-8">
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            Bypass
-          </h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <ToolCard
-              href="/konverter"
-              icon="🎬"
-              title="Konverter File Saya"
-              desc="Ubah video milik sendiri ke 144-720p atau audio, proses di perangkat"
-              tag="MP4/WebM/Audio"
-            />
-            <ToolCard
-              href="/cek-username"
-              icon="🔎"
-              title="Cek Username Saya"
-              desc="Periksa username milik sendiri di platform publik, hasil tidak disimpan"
-              tag="LACAK"
-            />
-            <ToolCard
-              href="/bypasser"
-              icon="🔓"
-              title="Premium Bypasser"
-              desc="Deteksi dan selesaikan shortlink"
-              tag="BYPASS"
-            />
-          </div>
-        </section>
+        {filteredUseful.length > 0 && (
+          <section className="mb-8">
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              Alat Berguna
+            </h2>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {filteredUseful.map((tool) => (
+                <ToolCard key={tool.href} {...tool} />
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="mb-8 rounded-2xl bg-zinc-900/40 p-4 ring-1 ring-white/5">
           <div className="mb-3 flex items-center justify-between">
